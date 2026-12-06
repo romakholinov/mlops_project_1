@@ -1,0 +1,7 @@
+.env
+.env.*
+.git
+.venv
+notebooks
+*.pkl
+__pycache__
