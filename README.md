@@ -16,6 +16,9 @@ notebooks/02_pipeline.ipynb - Обучение единого sklearn Pipeline, 
 'api.py', 'Dockerfile.api' - Загрузка модели и обработка запросов через FastAPI
 'requirements.txt', 'requirements-api.txt' - Зависимости для обучения и API
 'compose.yaml' - Запуск train и api
+'notebooks/03_mlflow.ipynb' - сравнение трех запусков случайного леса в MLflow.
+'tests/' - четыре теста. Для запуска из корня проекта нужно выполнить 'python -m pip install -r requirements-test.txt', затем 'pytest'.
+'.github/workflows/tests.yml' - автоматический запуск тестов.
 
 ## 4. Настройка доступа к S3
 
@@ -61,5 +64,6 @@ curl -sS -X POST http://localhost:8000/predict \
 
 json
 {"prediction": 180.50078760715596}
+
 
 
