@@ -13,6 +13,30 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
 
+def read_data(stream):
+    return pd.read_csv(stream).drop_duplicates()
+
+
+def build_pipeline(columns):
+    cat_cols = ["neighbourhood_cleansed", "property_type", "room_type"]
+    num_cols = [col for col in columns if col not in cat_cols]
+    preprocessor = ColumnTransformer([
+        ("categories", OneHotEncoder(handle_unknown="ignore"), cat_cols),
+        ("numbers", SimpleImputer(strategy="median"), num_cols),
+    ])
+    model = RandomForestRegressor(
+        n_estimators=100, min_samples_leaf=5, random_state=42, n_jobs=-1
+    )
+    return Pipeline([("preprocessor", preprocessor), ("model", model)])
+
+
+def save_pipeline(pipeline, model_path):
+    temporary_path = model_path.with_suffix(".tmp")
+    with temporary_path.open("wb") as file:
+        pickle.dump(pipeline, file)
+    temporary_path.replace(model_path)
+
+
 def main():
     s3 = boto3.client(
         "s3",
@@ -21,7 +45,7 @@ def main():
     )
     response = s3.get_object(Bucket=os.environ["S3_BUCKET"], Key=os.environ["S3_KEY"])
     with response["Body"] as stream:
-        data = pd.read_csv(stream).drop_duplicates()
+        data = read_data(stream)
 
     train_ids, test_ids = train_test_split(
         data["listing_id"].unique(), test_size=0.2, random_state=42
@@ -31,25 +55,13 @@ def main():
     X_train = train.drop(columns=["price", "listing_id", "snapshot_date"])
     X_test = test[X_train.columns]
 
-    cat_cols = ["neighbourhood_cleansed", "property_type", "room_type"]
-    num_cols = [col for col in X_train.columns if col not in cat_cols]
-    preprocessor = ColumnTransformer([
-        ("categories", OneHotEncoder(handle_unknown="ignore"), cat_cols),
-        ("numbers", SimpleImputer(strategy="median"), num_cols),
-    ])
-    model = RandomForestRegressor(
-        n_estimators=100, min_samples_leaf=5, random_state=42, n_jobs=-1
-    )
-    pipeline = Pipeline([("preprocessor", preprocessor), ("model", model)])
+    pipeline = build_pipeline(X_train.columns)
     pipeline.fit(X_train, train["price"])
     mae = mean_absolute_error(test["price"], pipeline.predict(X_test))
     print(f"Test MAE: {mae:.2f}")
 
     model_path = Path("/models/model.pkl")
-    temporary_path = model_path.with_suffix(".tmp")
-    with temporary_path.open("wb") as file:
-        pickle.dump(pipeline, file)
-    temporary_path.replace(model_path)
+    save_pipeline(pipeline, model_path)
     print(f"Saved: {model_path}")
 
 
